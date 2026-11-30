@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+backend/*.new
+
+# Node
+node_modules/
+web/dist/
+
+# secrets and local settings (BARBORA_COOKIE, DATABASE_URL)
+.env
+
+# shop logos are the shops' trademarks: keep them local, not in the repository
+web/public/logos/*.png
+
+# macOS / editors
+.DS_Store
+.vscode/
