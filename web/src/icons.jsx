@@ -16,7 +16,7 @@ export const IconGear = (p) => <I {...p}><circle {...P} cx="12" cy="12" r="3" />
 export const IconChevron = (p) => <I {...p}><path {...P} d="M9 5l7 7-7 7" /></I>
 export const IconCarton = (p) => <I {...p}><path {...P} d="M8 3h8l1 4v14H7V7l1-4z" /><path {...P} d="M7 7h10M10 3l-1 4" /></I>
 
-// Original illustrations
+// Original illustrations (drawn for this app).
 export function PiggyBank({ size = 120 }) {
   // Drawn for this app: soft 3D look from radial gradients, a coin dropping in.
   return (

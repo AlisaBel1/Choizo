@@ -6,7 +6,7 @@ Schedule with cron, e.g.  0 3 * * *  (03:00 local time, requirement NFR-01).
 """
 import argparse, json
 
-import db, matching
+import db, images, matching
 
 CATEGORY = "Plant-based drinks"
 
@@ -37,6 +37,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--barbora"); ap.add_argument("--rimi")
     ap.add_argument("--from-json", nargs="*")
+    ap.add_argument("--rematch", action="store_true", help="match all products again with the current rules")
+    ap.add_argument("--no-photos", action="store_true", help="skip downloading photos for matching")
     a = ap.parse_args()
     if a.from_json:
         recs = [r for f in a.from_json for r in json.load(open(f, encoding="utf-8"))]
@@ -44,11 +46,18 @@ def main():
         recs = scrape(a.barbora, a.rimi)
     conn = db.connect()
     db.init_schema(conn)
+    if a.rematch and not (a.barbora or a.rimi or a.from_json):
+        if not a.no_photos:
+            print("photo hashes:", images.hash_missing(conn))
+        print("re-matched:", matching.rematch_all(conn, CATEGORY))
+        return
     # NFR-04: if nothing was collected, keep the last valid data untouched
     if not recs:
         print("No records collected; database left unchanged.")
         return
     db.save_records(conn, recs)
+    if not a.no_photos:
+        print("photo hashes:", images.hash_missing(conn))
     print("saved", len(recs), "records;", matching.assign_products(conn, CATEGORY))
 
 

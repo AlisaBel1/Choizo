@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-import db
+import db, matching
 
 log = logging.getLogger("api")
 app = FastAPI(title="Grocery Price Comparison API")
@@ -179,3 +179,34 @@ def basket(b: Basket, conn=Depends(get_conn)):
     split = {"total": round(split_total, 2), "shops": sorted({i["shop"] for i in split_items}),
              "items": split_items, "complete": len(split_items) == len(b.product_ids)}
     return {"totals": totals, "cheapest_complete_shop": cheapest, "split": split}
+
+
+@app.get("/review")
+def review(conn=Depends(get_conn)):
+    """Uncertain pairs waiting for a person: link, not link, or leave undecided."""
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT r.id, r.score, r.reason,
+                   si.raw_name AS a_name, sa.name AS a_shop, si.image_url AS a_image,
+                   o.raw_name AS b_name, sb.name AS b_shop, o.image_url AS b_image
+            FROM match_review r
+            JOIN shop_items si ON si.id = r.shop_item_id JOIN shops sa ON sa.id = si.shop_id
+            JOIN LATERAL (SELECT * FROM shop_items x WHERE x.product_id = r.product_id ORDER BY x.id LIMIT 1) o ON TRUE
+            JOIN shops sb ON sb.id = o.shop_id
+            ORDER BY r.score DESC""")
+        return [{"id": r["id"], "score": float(r["score"]), "reason": r["reason"],
+                 "a": {"name": r["a_name"], "shop": r["a_shop"], "image": r["a_image"]},
+                 "b": {"name": r["b_name"], "shop": r["b_shop"], "image": r["b_image"]}} for r in cur.fetchall()]
+
+
+class Decision(BaseModel):
+    decision: str
+
+
+@app.post("/review/{review_id}")
+def review_decide(review_id: int, d: Decision, conn=Depends(get_conn)):
+    if d.decision not in ("link", "reject"):
+        raise HTTPException(400, "decision must be link or reject")
+    if not matching.decide(conn, review_id, d.decision)["ok"]:
+        raise HTTPException(404, "pair not found")
+    return {"ok": True}

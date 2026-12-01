@@ -83,3 +83,22 @@ def test_cards_per_shop_and_split(conn):
     assert no_card["cheapest_complete_shop"] == "Barbora"
     split = c.post("/basket", json={"product_ids": [oat["id"], soy["id"]], "cards": ["Rimi"]}).json()["split"]
     assert split["total"] == round(2.89 + 2.49, 2) and split["shops"] == ["Rimi"]
+
+
+def test_review_link_and_reject_survive_rematch(conn):
+    db.save_records(conn, BARBORA + RIMI)
+    from sample_data import rec
+    # an uncertain pair: Rimi item with an extra product-line word
+    db.save_records(conn, [rec("Rimi", "S9", "Migdolinis gėrimas be cukrų ALPRO Protein, 1 l", None, "1 l", 3.10)])
+    matching.assign_products(conn, "Plant-based drinks")
+    import api
+    c = TestClient(api.app)
+    pending = c.get("/review").json()
+    pair = next(r for r in pending if "Protein" in r["a"]["name"] or "Protein" in r["b"]["name"])
+    assert c.post(f"/review/{pair['id']}", json={"decision": "link"}).json() == {"ok": True}
+    almond = next(p for p in c.get("/products", params={"q": "Migdolinis"}).json())
+    assert almond["offers_count"] == 2
+    matching.rematch_all(conn, "Plant-based drinks")           # the person's decision is kept
+    almond = next(p for p in c.get("/products", params={"q": "Migdolinis"}).json())
+    assert almond["offers_count"] == 2
+    assert c.post("/review/99999", json={"decision": "link"}).status_code == 404

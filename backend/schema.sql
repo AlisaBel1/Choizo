@@ -51,4 +51,15 @@ CREATE TABLE IF NOT EXISTS match_review (
     UNIQUE (shop_item_id, product_id)
 );
 ALTER TABLE shop_items ADD COLUMN IF NOT EXISTS image_url VARCHAR(2048);   -- (+) product photo from the shop
+ALTER TABLE shop_items ADD COLUMN IF NOT EXISTS image_hash VARCHAR(32);
+ALTER TABLE shop_items ALTER COLUMN image_hash TYPE VARCHAR(32);    -- (+) perceptual hash of the photo
+-- (+) a person's decision on a pair of shop items; survives re-matching
+CREATE TABLE IF NOT EXISTS match_decisions (
+    id         SERIAL PRIMARY KEY,
+    item_a     INTEGER NOT NULL REFERENCES shop_items(id),
+    item_b     INTEGER NOT NULL REFERENCES shop_items(id),
+    decision   VARCHAR(10) NOT NULL CHECK (decision IN ('link', 'reject')),
+    decided_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (item_a, item_b)
+);
 CREATE INDEX IF NOT EXISTS idx_prices_item_time ON prices (shop_item_id, scraped_at DESC);

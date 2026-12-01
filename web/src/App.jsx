@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getBasket, getHealth, getProducts } from './api'
+import { decide, getBasket, getHealth, getProducts, getReview } from './api'
 import {
   BagArt, IconArrow, IconBack, IconBag, IconCard, IconCarton, IconChart, IconCheck, IconChevron, IconGear,
   IconHeart, IconPlus, IconSearch, IconX, PiggyBank,
@@ -436,8 +436,49 @@ function ResultsScreen({ list, go, cards }) {
   )
 }
 
+/* ---------- review uncertain matches ---------- */
+function ReviewScreen({ go }) {
+  const [state, setState] = useState({ status: 'loading' })
+  const load = useCallback(() => {
+    getReview().then((items) => setState({ status: 'ok', items })).catch((error) => setState({ status: 'error', error }))
+  }, [])
+  useEffect(() => { load() }, [load])
+  const answer = (id, d) => decide(id, d).then(load).catch((error) => setState({ status: 'error', error }))
+
+  return (
+    <>
+      <button className="back" onClick={() => go('settings')}><IconBack size={20} /> Settings</button>
+      <h1>Check matches</h1>
+      <p className="muted lede">The system was not sure these are the same product. Your answer is saved and kept when prices are collected again.</p>
+      {state.status === 'loading' && <Skeleton rows={2} />}
+      {state.status === 'error' && <Problem error={state.error} onRetry={load} />}
+      {state.status === 'ok' && state.items.length === 0 && <div className="empty"><p>Nothing to check.</p><p className="muted small">Every pair was decided automatically.</p></div>}
+      {state.status === 'ok' && state.items.map((r) => (
+        <div key={r.id} className="card pair">
+          <div className="pair-sides">
+            {[r.a, r.b].map((s, i) => (
+              <div key={i} className="pair-side">
+                <Thumb src={s.image} size={88} />
+                <span className="pair-shop"><Shop name={s.shop} size="xs" />{s.shop}</span>
+                <span className="small">{s.name}</span>
+              </div>
+            ))}
+          </div>
+          <p className="muted small">{r.reason}</p>
+          <div className="pair-actions">
+            <button className="btn ghost" onClick={() => answer(r.id, 'reject')}>Different</button>
+            <button className="btn" onClick={() => answer(r.id, 'link')}>Same product</button>
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
+
 /* ---------- settings ---------- */
 function SettingsScreen({ health, list, showIntro, go }) {
+  const [pending, setPending] = useState(null)
+  useEffect(() => { getReview().then((r) => setPending(r.length)).catch(() => {}) }, [])
   return (
     <>
       <h1>Settings</h1>
@@ -450,6 +491,8 @@ function SettingsScreen({ health, list, showIntro, go }) {
       <ul className="card rows">
         <li className="row set"><span className="grow">Shops</span><span className="muted">Barbora, Rimi</span></li>
         <li className="row set"><span className="grow">Products</span><span className="muted">{health ? health.products : '—'}</span></li>
+        <li><button className="row set" onClick={() => go('review')}><span className="grow">Check matches</span>
+          {pending > 0 && <span className="chip green">{pending}</span>}<IconChevron size={18} /></button></li>
         <li className="row set"><span className="grow">Last update</span><span className="muted">{health?.last_update ? `${day(health.last_update)}, ${time(health.last_update)}` : '—'}</span></li>
       </ul>
       <h2 className="section-title">App</h2>
@@ -485,7 +528,7 @@ export default function App() {
   if (!seen) return <div className="app"><Intro onStart={() => { setSeen(true); go('list') }} /></div>
 
   const tabs = [['list', 'List', IconBag], ['cards', 'Cards', IconCard], ['results', 'Results', IconChart], ['settings', 'Settings', IconGear]]
-  const active = ['prices', 'product'].includes(route.name) ? 'list' : route.name
+  const active = ['prices', 'product'].includes(route.name) ? 'list' : route.name === 'review' ? 'settings' : route.name
 
   return (
     <div className={'app' + (route.name === 'results' && ids.length ? ' dark-top' : '')}>
@@ -495,6 +538,7 @@ export default function App() {
         {route.name === 'product' && <ProductScreen id={route.id} list={list} go={go} favs={favs} toggleFav={toggleFav} />}
         {route.name === 'cards' && <CardsScreen cards={cards} setCards={setCards} list={list} />}
         {route.name === 'results' && <ResultsScreen list={list} go={go} cards={cards} />}
+        {route.name === 'review' && <ReviewScreen go={go} />}
         {route.name === 'settings' && <SettingsScreen health={health} list={list} go={go} showIntro={() => setSeen(false)} />}
       </main>
       <nav className="tabs" aria-label="Sections">

@@ -18,3 +18,6 @@ export const getHealth = () => req('/health')
 export const getProducts = (q) => req('/products' + (q ? `?q=${encodeURIComponent(q)}` : ''))
 export const getBasket = (ids, cards) =>
   req('/basket', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product_ids: ids, cards }) })
+export const getReview = () => req('/review')
+export const decide = (id, decision) =>
+  req(`/review/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision }) })

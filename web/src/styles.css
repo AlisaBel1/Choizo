@@ -192,3 +192,11 @@ button.banner { transition: transform var(--dur) var(--ease); } button.banner:ac
 .piggy .coin { animation: coin-drop 2.4s var(--ease) infinite; }
 @keyframes coin-drop { 0%, 60% { transform: translateY(0); opacity: 1; } 85% { transform: translateY(22px); opacity: 0; } 86% { transform: translateY(-10px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .piggy .coin { animation: none; } }
+
+/* review pairs */
+.pair { padding: 14px 16px; margin-bottom: 12px; display: grid; gap: 10px; }
+.pair-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pair-side { display: grid; gap: 6px; justify-items: start; }
+.pair-side .thumb { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.pair-shop { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+.pair-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
