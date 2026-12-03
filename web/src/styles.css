@@ -230,7 +230,7 @@ button.banner { transition: transform var(--dur) var(--ease); } button.banner:ac
   font-weight: 600; font-size: 14px; color: var(--ink); appearance: none; cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
   background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
-.save { flex: none; padding: 4px 10px; border-radius: var(--r-pill); background: var(--amber-soft); color: var(--amber); font-size: 14px; font-variant-numeric: tabular-nums; }
+.save { flex: none; align-self: center; padding: 3px 9px; border-radius: var(--r-pill); background: var(--amber-soft); color: var(--amber); font-size: 14px; font-variant-numeric: tabular-nums; }
 .thumb { border: 1px solid var(--line); background: var(--card); }
 
 /* wider screens: the list breathes, still one column of reading */
@@ -238,3 +238,13 @@ button.banner { transition: transform var(--dur) var(--ease); } button.banner:ac
   .app { max-width: 40rem; }
   h1 { font-size: 36px; }
 }
+
+/* quick add to list from a product row */
+.product-li { display: flex; align-items: center; }
+.product-li .product-row { flex: 1; min-width: 0; padding-right: 8px; }
+.quick-add { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: 10px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--card); color: var(--green-deep);
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.quick-add:hover { background: var(--green-soft); border-color: var(--green); }
+.quick-add:active { transform: scale(0.94); }
+.quick-add.on { background: var(--green); border-color: var(--green); color: var(--green-ink); }

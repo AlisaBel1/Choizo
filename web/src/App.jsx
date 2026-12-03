@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { decide, getBasket, getHealth, getProducts, getReview } from './api'
 import {
   BagArt, IconArrow, IconBack, IconBag, IconCard, IconCarton, IconChart, IconCheck, IconChevron, IconGear,
-  IconHeart, IconPlus, IconSearch, IconX, PiggyBank,
+  IconCartPlus, IconHeart, IconPlus, IconSearch, IconX, PiggyBank,
 } from './icons'
 
 const SHOPS = ['Barbora', 'Rimi']
@@ -179,6 +179,18 @@ function ListScreen({ list, go, cards }) {
 }
 
 /* ---------- prices ---------- */
+// Add to the list straight from a product row, without opening the product.
+function QuickAdd({ id, name, list }) {
+  const inList = list.ids.includes(id)
+  return (
+    <button className={'quick-add' + (inList ? ' on' : '')} aria-pressed={inList}
+            aria-label={inList ? `Remove ${name} from list` : `Add ${name} to list`}
+            onClick={() => (inList ? list.remove(id) : list.add(id))}>
+      {inList ? <IconCheck size={20} /> : <IconCartPlus size={22} />}
+    </button>
+  )
+}
+
 const FILTERS = [
   ['all', 'All'],
   ['both', 'In both shops'],
@@ -195,7 +207,7 @@ const gap = (p) => (p.offers_count > 1 ? Math.max(...p.offers.map((o) => o.best_
 const fitsFilter = (p, f) =>
   f === 'all' || (f === 'both' ? p.offers_count > 1 : p.offers_count === 1 && p.offers[0].shop === f)
 
-function PricesScreen({ go, health, favs }) {
+function PricesScreen({ go, health, favs, list }) {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useStored('priceFilter', 'all')
   const [sort, setSort] = useStored('priceSort', 'saving')
@@ -248,7 +260,7 @@ function PricesScreen({ go, health, favs }) {
           {items.map((p) => {
             const best = lowest(p), worst = Math.max(...p.offers.map((o) => o.best_price))
             return (
-              <li key={p.id}>
+              <li key={p.id} className="product-li">
                 <button className="row product-row" onClick={() => go('product', p.id)}>
                   <Thumb src={p.image} size={48} />
                   <span className="pr-main">
@@ -260,10 +272,11 @@ function PricesScreen({ go, health, favs }) {
                         </span>
                       ))}
                       {p.offers_count < 2 && <span className="muted small">only here</span>}
+                      {worst > best && <span className="save">−{eur(worst - best)}</span>}
                     </span>
                   </span>
-                  {worst > best && <span className="save">−{eur(worst - best)}</span>}
                 </button>
+                <QuickAdd id={p.id} name={p.name} list={list} />
               </li>
             )
           })}
@@ -577,7 +590,7 @@ export default function App() {
     <div className={'app' + (route.name === 'results' && ids.length ? ' dark-top' : '')}>
       <main>
         {route.name === 'list' && <ListScreen list={list} go={go} cards={cards} />}
-        {route.name === 'prices' && <PricesScreen go={go} health={health} favs={favs} />}
+        {route.name === 'prices' && <PricesScreen go={go} health={health} favs={favs} list={list} />}
         {route.name === 'product' && <ProductScreen id={route.id} list={list} go={go} favs={favs} toggleFav={toggleFav} />}
         {route.name === 'cards' && <CardsScreen cards={cards} setCards={setCards} list={list} />}
         {route.name === 'results' && <ResultsScreen list={list} go={go} cards={cards} />}

@@ -11,6 +11,7 @@ export const IconBack = (p) => <I {...p}><path {...P} d="M15 5l-7 7 7 7" /></I>
 export const IconArrow = (p) => <I {...p}><path {...P} d="M5 12h14M13 6l6 6-6 6" /></I>
 export const IconCheck = (p) => <I {...p}><path {...P} d="M5 12.5l4.5 4.5L19 7.5" /></I>
 export const IconCard = (p) => <I {...p}><rect {...P} x="3" y="6" width="18" height="12" rx="2" /><path {...P} d="M3 10h18" /></I>
+export const IconCartPlus = (p) => <I {...p}><path {...P} d="M3 4h2l2.2 10.5h10.6L20 7H6.4" /><circle {...P} cx="9" cy="19" r="1.4" /><circle {...P} cx="17" cy="19" r="1.4" /><path {...P} d="M13 8.5v4M11 10.5h4" /></I>
 export const IconHeart = ({ filled, ...p }) => <I {...p}><path {...P} fill={filled ? 'currentColor' : 'none'} d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></I>
 export const IconGear = (p) => <I {...p}><circle {...P} cx="12" cy="12" r="3" /><path {...P} d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></I>
 export const IconChevron = (p) => <I {...p}><path {...P} d="M9 5l7 7-7 7" /></I>
