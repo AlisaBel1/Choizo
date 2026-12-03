@@ -179,35 +179,78 @@ function ListScreen({ list, go, cards }) {
 }
 
 /* ---------- prices ---------- */
+const FILTERS = [
+  ['all', 'All'],
+  ['both', 'In both shops'],
+  ['Barbora', 'Only Barbora'],
+  ['Rimi', 'Only Rimi'],
+]
+const SORTS = [
+  ['saving', 'Biggest saving'],
+  ['cheap', 'Cheapest first'],
+  ['name', 'A to Z'],
+]
+const lowest = (p) => Math.min(...p.offers.map((o) => o.best_price))
+const gap = (p) => (p.offers_count > 1 ? Math.max(...p.offers.map((o) => o.best_price)) - lowest(p) : -1)
+const fitsFilter = (p, f) =>
+  f === 'all' || (f === 'both' ? p.offers_count > 1 : p.offers_count === 1 && p.offers[0].shop === f)
+
 function PricesScreen({ go, health, favs }) {
   const [q, setQ] = useState('')
+  const [filter, setFilter] = useStored('priceFilter', 'all')
+  const [sort, setSort] = useStored('priceSort', 'saving')
   const [state, retry] = useProducts(q)
-  const items = state.items ? [...state.items].sort((a, b) => favs.includes(b.id) - favs.includes(a.id)) : []
+  const all = state.items || []
+  const counts = Object.fromEntries(FILTERS.map(([k]) => [k, all.filter((p) => fitsFilter(p, k)).length]))
+  const cmp = {
+    saving: (a, b) => gap(b) - gap(a) || lowest(a) - lowest(b),
+    cheap: (a, b) => lowest(a) - lowest(b),
+    name: (a, b) => a.name.localeCompare(b.name, 'lt'),
+  }[sort]
+  const items = all.filter((p) => fitsFilter(p, filter)).sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || cmp(a, b))
+
   return (
     <>
       <button className="back" onClick={() => go('list')}><IconBack size={20} /> List</button>
       <h1>All prices</h1>
       {health?.last_update && <p className="muted small lede">{health.products} plant-based drinks, updated {day(health.last_update)}</p>}
-      <label className="field card search-card">
+      <label className="field search-card">
         <IconSearch size={20} />
         <span className="visually-hidden">Search</span>
         <input type="search" placeholder="Search: avižų, ALPRO, barista" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
+
+      <div className="filters" role="group" aria-label="Show">
+        {FILTERS.map(([k, label]) => (
+          <button key={k} className="chip-btn" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+            {label}<span className="n">{counts[k] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+      <label className="sort">
+        <span className="muted small">Sort</span>
+        <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          {SORTS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </label>
+
       {state.status === 'loading' && <Skeleton />}
       {state.status === 'error' && <Problem error={state.error} onRetry={retry} />}
       {state.status === 'ok' && items.length === 0 && (
-        <div className="empty"><p>{q ? `Nothing matches “${q}”.` : 'No prices collected yet.'}</p>
-          {!q && <p className="muted small">Run ./start.sh --refresh in backend.</p>}</div>
+        <div className="empty">
+          <p>{q ? `Nothing matches “${q}”.` : all.length ? 'Nothing in this group.' : 'No prices collected yet.'}</p>
+          {filter !== 'all' && all.length > 0 && <button className="btn ghost" onClick={() => setFilter('all')}>Show all</button>}
+          {!q && !all.length && <p className="muted small">Run ./start.sh --refresh in backend.</p>}
+        </div>
       )}
       {state.status === 'ok' && items.length > 0 && (
-        <ul className="card rows">
+        <ul className="rows">
           {items.map((p) => {
-            const prices = p.offers.map((o) => o.best_price)
-            const best = Math.min(...prices), worst = Math.max(...prices)
+            const best = lowest(p), worst = Math.max(...p.offers.map((o) => o.best_price))
             return (
               <li key={p.id}>
                 <button className="row product-row" onClick={() => go('product', p.id)}>
-                  <Thumb src={p.image} />
+                  <Thumb src={p.image} size={48} />
                   <span className="pr-main">
                     <span className="pr-name">{favs.includes(p.id) && <IconHeart filled size={14} />} {p.name}</span>
                     <span className="shop-prices">
@@ -219,7 +262,7 @@ function PricesScreen({ go, health, favs }) {
                       {p.offers_count < 2 && <span className="muted small">only here</span>}
                     </span>
                   </span>
-                  {worst > best && <span className="chip green">−{pct(best, worst)}%</span>}
+                  {worst > best && <span className="save">−{eur(worst - best)}</span>}
                 </button>
               </li>
             )
