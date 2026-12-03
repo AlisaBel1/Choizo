@@ -57,6 +57,19 @@ def parse_product(html: str, url: str = None) -> dict:
             if len(digits) >= 2:
                 price = float(f"{digits[0]}.{digits[1]}")
 
+    # A discount shows the normal price struck through in p.price__old-price;
+    # the main price and the structured data then hold the discounted price.
+    old_tag = soup.select_one(".price-wrapper .price__old-price") or soup.select_one(".price__old-price")
+    regular = _num(old_tag.get_text(" ", strip=True)) if old_tag else None
+    promo = None
+    if regular is not None and price is not None and regular > price:
+        promo, price = price, regular
+    box = soup.select_one(".product__main") or soup
+    box_text = box.get_text(" ", strip=True).lower()
+    needs_card = promo is not None and ("mano rimi" in box_text or "kortel" in box_text)
+    notice = box.select_one(".notice")
+    until = re.search(r"iki\s+(\d{4}\.\d{2}\.\d{2})", notice.get_text(" ", strip=True)) if notice else None
+
     per = soup.select_one("p.price-per")
     per_text = per.get_text(" ", strip=True) if per else ""
     unit_m = re.search(r"€\s*/\s*(\w+)", per_text)
@@ -82,11 +95,13 @@ def parse_product(html: str, url: str = None) -> dict:
         "source_url": url,
         "image_url": img,
         "price": price,
-        "promo_price": None,       # promotion markup not inspected yet
+        "promo_price": promo,
         "unit_price": _num(per_text),
         "unit_price_unit": unit_m.group(1) if unit_m else None,
         "currency": offers.get("priceCurrency") or "EUR",
-        "is_promotion": None,      # unknown until a promoted product page is checked
+        "is_promotion": promo is not None,
+        "promotion_needs_loyalty_card": needs_card if promo is not None else None,
+        "promotion_valid_to": until.group(1).replace(".", "-") if until else None,
         "scraped_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
 
