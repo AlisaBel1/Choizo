@@ -135,49 +135,68 @@ def compare(a: dict, b: dict, photo_distance=None):
     return "uncertain", sim, "attributes agree but unexplained words differ"
 
 
+def block_key(f):
+    """Blocking (NFR-03): only items with the same drink type and package size are compared."""
+    return (f["types"], f["size"])
+
+
 def assign_products(conn, category_name: str) -> dict:
     """Link every unlinked shop_item to a canonical product (or create one)."""
-    stats = {"matched": 0, "created": 0, "review": 0}
+    stats = {"matched": 0, "created": 0, "review": 0, "compared": 0, "all_pairs": 0}
+    rank = {"match": 2, "uncertain": 1}
     with conn.cursor() as cur:
         cur.execute("INSERT INTO categories(name) VALUES (%s) ON CONFLICT (name) DO NOTHING", (category_name,))
         cur.execute("SELECT id FROM categories WHERE name=%s", (category_name,))
         cat_id = cur.fetchone()["id"]
         cur.execute("SELECT item_a, item_b, decision FROM match_decisions")
         decided = {frozenset((d["item_a"], d["item_b"])): d["decision"] for d in cur.fetchall()}
+
+        # canonical products with their features, grouped into blocks
+        cur.execute("""SELECT p.*,
+                         (SELECT array_agg(s.id) FROM shop_items s WHERE s.product_id=p.id) AS member_ids,
+                         (SELECT array_agg(s.shop_id) FROM shop_items s WHERE s.product_id=p.id) AS member_shops,
+                         (SELECT s.image_hash FROM shop_items s WHERE s.product_id=p.id AND s.image_hash IS NOT NULL LIMIT 1) AS image_hash
+                       FROM products p WHERE p.category_id=%s""", (cat_id,))
+        products, blocks = {}, {}
+
+        def add_product(p):
+            f = features(p["name"], p["brand"], f"{p['package_quantity']} {p['package_unit']}" if p["package_quantity"] else None)
+            products[p["id"]] = {**p, "f": f, "member_ids": list(p["member_ids"] or []), "member_shops": list(p["member_shops"] or [])}
+            blocks.setdefault(block_key(f), []).append(p["id"])
+
+        for p in cur.fetchall():
+            add_product(p)
+
         cur.execute("SELECT * FROM shop_items WHERE product_id IS NULL ORDER BY id")
-        items = cur.fetchall()
-        for it in items:
+        for it in cur.fetchall():
             fi = features(it["raw_name"], it["raw_brand"], it["raw_package_size"])
-            cur.execute("""SELECT p.*,
-                             (SELECT s.id FROM shop_items s WHERE s.product_id=p.id AND s.shop_id=%s LIMIT 1) AS same_shop,
-                             (SELECT array_agg(s.id) FROM shop_items s WHERE s.product_id=p.id) AS member_ids,
-                             (SELECT s.image_hash FROM shop_items s WHERE s.product_id=p.id AND s.image_hash IS NOT NULL LIMIT 1) AS image_hash
-                           FROM products p WHERE p.category_id=%s""", (it["shop_id"], cat_id))
+            stats["all_pairs"] += len(products)
             best = None
-            for p in cur.fetchall():
-                if p["same_shop"]:       # one canonical product holds at most one item per shop
+            for pid in blocks.get(block_key(fi), []):
+                p = products[pid]
+                if it["shop_id"] in p["member_shops"]:   # one canonical product holds at most one item per shop
                     continue
-                verdicts = {decided.get(frozenset((it["id"], m_id))) for m_id in (p["member_ids"] or [])}
-                if "reject" in verdicts:  # a person said: not the same product
+                verdicts = {decided.get(frozenset((it["id"], m_id))) for m_id in p["member_ids"]}
+                if "reject" in verdicts:                 # a person said: not the same product
                     continue
-                if "link" in verdicts:    # a person said: same product
-                    best = ("match", 100.0, "confirmed by a person", p["id"]); break
-                fp = features(p["name"], p["brand"], f"{p['package_quantity']} {p['package_unit']}"
-                              if p["package_quantity"] else None)
-                status, score, reason = compare(fi, fp, images.distance(it.get("image_hash"), p["image_hash"]))
-                rank = {"match": 2, "uncertain": 1}
+                if "link" in verdicts:                   # a person said: same product
+                    best = ("match", 100.0, "confirmed by a person", pid); break
+                stats["compared"] += 1
+                status, score, reason = compare(fi, p["f"], images.distance(it.get("image_hash"), p["image_hash"]))
                 if status != "no" and (best is None or (rank[status], score) > (rank[best[0]], best[1])):
-                    best = (status, score, reason, p["id"])
+                    best = (status, score, reason, pid)
             if best and best[0] == "match":
                 cur.execute("UPDATE shop_items SET product_id=%s WHERE id=%s", (best[3], it["id"]))
+                products[best[3]]["member_ids"].append(it["id"]); products[best[3]]["member_shops"].append(it["shop_id"])
                 stats["matched"] += 1
                 continue
             size = fi["size"]
             cur.execute("""INSERT INTO products(category_id,name,brand,package_quantity,package_unit)
-                           VALUES (%s,%s,%s,%s,%s) RETURNING id""",
+                           VALUES (%s,%s,%s,%s,%s) RETURNING *""",
                         (cat_id, it["raw_name"], fi["brand"], size[0] if size else None, size[1] if size else None))
-            pid = cur.fetchone()["id"]
-            cur.execute("UPDATE shop_items SET product_id=%s WHERE id=%s", (pid, it["id"]))
+            newp = cur.fetchone()
+            cur.execute("UPDATE shop_items SET product_id=%s WHERE id=%s", (newp["id"], it["id"]))
+            add_product({**newp, "member_ids": [it["id"]], "member_shops": [it["shop_id"]], "image_hash": it.get("image_hash")})
             stats["created"] += 1
             if best:  # uncertain candidate -> keep for review instead of merging silently
                 cur.execute("""INSERT INTO match_review(shop_item_id, product_id, score, reason)
