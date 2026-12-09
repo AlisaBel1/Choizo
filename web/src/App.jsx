@@ -406,7 +406,9 @@ function ResultsScreen({ list, go, cards }) {
   const shops = Object.entries(b.totals).map(([shop, t]) => ({ shop, total: t.total_with_promotions, ...t })).sort((x, y) => x.total - y.total)
   const complete = shops.filter((s) => s.complete)
   const best = complete[0], worst = complete[complete.length - 1]
-  const saving = best && worst && worst !== best ? worst.total - best.total : 0
+  // the two shops cost the same (to the cent) -> no single shop is cheaper
+  const tie = complete.length >= 2 && worst.total - best.total < 0.005
+  const saving = best && worst && !tie ? worst.total - best.total : 0
   const split = b.split
   const splitBetter = split.complete && split.shops.length > 1 && best && split.total < best.total - 0.004
   const byId = Object.fromEntries((products.items || []).map((p) => [p.id, p]))
@@ -417,7 +419,9 @@ function ResultsScreen({ list, go, cards }) {
     <>
       <section className="hero">
         <div className="hero-text">
-          {complete.length >= 2 && <><p className="hero-label">You save today</p><p className="hero-figure">{eur(saving)}</p><span className="hero-chip">compared with {worst.shop}</span></>}
+          {complete.length >= 2 && !tie && <><p className="hero-label">You save today</p><p className="hero-figure">{eur(saving)}</p><span className="hero-chip">compared with {worst.shop}</span></>}
+          {tie && splitBetter && <><p className="hero-label">Split your list and save</p><p className="hero-figure">{eur(best.total - split.total)}</p><span className="hero-chip">buying in {split.shops.join(' + ')}</span></>}
+          {tie && !splitBetter && <><p className="hero-label">Same price in both shops</p><p className="hero-figure">{eur(best.total)}</p><span className="hero-chip">for all {n} items</span></>}
           {complete.length === 1 && <><p className="hero-label">Only {best.shop} has everything</p><p className="hero-figure">{eur(best.total)}</p><span className="hero-chip">for all {n} items</span></>}
           {complete.length === 0 && <><p className="hero-label">No shop has every item</p><p className="hero-note">See what each shop is missing below.</p></>}
         </div>
@@ -431,9 +435,9 @@ function ResultsScreen({ list, go, cards }) {
 
         {best && (
           <>
-            <h2 className="section-title green-t">Best choice</h2>
+            <h2 className="section-title green-t">{tie ? 'One shop' : 'Best choice'}</h2>
             <div className="card best-card">
-              <div className="bc-top"><Shop name={best.shop} size="lg" /><span className="bc-shop">{best.shop}</span><span className="chip green">Cheapest</span></div>
+              <div className="bc-top"><Shop name={best.shop} size="lg" /><span className="bc-shop">{best.shop}</span><span className="chip green">{tie ? 'Same price' : 'Cheapest'}</span></div>
               <p className="bc-total">{eur(best.total)}</p>
               <p className="muted small">Total for {n} {n === 1 ? 'item' : 'items'}</p>
             </div>
@@ -441,16 +445,16 @@ function ResultsScreen({ list, go, cards }) {
         )}
         {splitBetter && (
           <div className="card second">
-            <p className="muted small">Second option</p>
+            <p className="muted small">{tie ? 'Cheaper option' : 'Second option'}</p>
             <div className="second-row"><span className="of-shop">{split.shops.join(' + ')}</span><span className="price">{eur(split.total)}</span></div>
-            <p className="small green-t">Saves {eur(best.total - split.total)} more, but needs {split.shops.length} shops</p>
+            <p className="small green-t">Saves {eur(best.total - split.total)}{tie ? '' : ' more'}, but needs {split.shops.length} shops</p>
           </div>
         )}
 
         <h2 className="section-title">Price overview</h2>
         <div className="grid2">
           {shops.map((s) => (
-            <div key={s.shop} className={'card mini' + (best && s.shop === best.shop ? ' win' : '')}>
+            <div key={s.shop} className={'card mini' + (best && !tie && s.shop === best.shop ? ' win' : '')}>
               <div className="mini-top"><Shop name={s.shop} size="sm" /><span>{s.shop}</span></div>
               <p className={'mini-total' + (s.complete ? '' : ' partial')}>{eur(s.total)}</p>
               {!s.complete && <p className="small warn">{n - s.missing_items.length} of {n} items</p>}
