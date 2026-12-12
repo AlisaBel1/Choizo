@@ -1,4 +1,5 @@
 // Small line icons (inline SVG, inherit currentColor).
+// Decorative UI illustrations (shopping bag and piggy bank) generated with ChatGPT (OpenAI, 2026)
 import groceryBag from './assets/grocery-bag.png'
 import piggyBank from './assets/piggy-bank.png'
 
