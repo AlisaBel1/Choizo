@@ -248,3 +248,46 @@ button.banner { transition: transform var(--dur) var(--ease); } button.banner:ac
 .quick-add:hover { background: var(--green-soft); border-color: var(--green); }
 .quick-add:active { transform: scale(0.94); }
 .quick-add.on { background: var(--green); border-color: var(--green); color: var(--green-ink); }
+
+.app:has(> .intro) {
+  padding: 0;
+  background: var(--bg);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 100svh;
+  max-width: 400px;
+  margin: auto;
+  padding: clamp(36px, 9svh, 80px) 36px max(56px, env(safe-area-inset-bottom));
+}
+
+.intro-picture {
+  width: 100%;
+  max-height: 36svh;
+  object-fit: contain;
+}
+
+.intro h1 {
+  max-width: 15ch;
+  margin: 28px 0 14px;
+  font: 700 clamp(24px, 6vw, 30px) / 1.16 var(--font);
+}
+
+.intro p {
+  margin-bottom: 38px;
+  color: #606460;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.intro .btn {
+  width: 100%;
+  min-height: 50px;
+  margin-top: auto;
+  border-radius: 12px;
+  background: #228239;
+  color: white;
+}

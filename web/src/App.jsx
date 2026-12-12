@@ -1,7 +1,9 @@
+import introGroceries from './assets/intro-groceries.png'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { decide, getBasket, getHealth, getProducts, getReview } from './api'
 import {
-  BagArt, IconArrow, IconBack, IconBag, IconCard, IconCarton, IconChart, IconCheck, IconChevron, IconGear,
+  IconArrow, IconBack, IconBag, IconCard, IconCarton, IconChart, IconCheck, IconChevron, IconGear,
   IconCartPlus, IconHeart, IconPlus, IconSearch, IconX, PiggyBank,
 } from './icons'
 
@@ -50,6 +52,8 @@ function Shop({ name, size = 'md' }) {
 
 function Thumb({ src, size = 40 }) {
   const [ok, setOk] = useState(Boolean(src))
+  // the list can render before the products arrive: show the photo once its URL is known
+  useEffect(() => { setOk(Boolean(src)) }, [src])
   return (
     <span className="thumb" style={{ width: size, height: size }} aria-hidden="true">
       {ok ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} /> : <IconCarton size={size * 0.55} />}
@@ -77,14 +81,19 @@ const Skeleton = ({ rows = 4 }) => (
 const Switch = ({ on }) => <span className={'switch' + (on ? ' on' : '')}><span /></span>
 
 /* ---------- onboarding ---------- */
+
 function Intro({ onStart }) {
   return (
-    <div className="intro">
-      <div className="intro-art"><BagArt /></div>
-      <h1>Smarter shopping, real savings</h1>
-      <p className="muted">We compare Barbora and Rimi prices for plant-based drinks and show where your list costs less.</p>
-      <button className="btn big" onClick={onStart}>Start</button>
-    </div>
+    <section className="intro" lang="lt">
+      <img className="intro-picture" src={introGroceries} alt="" />
+
+      <h1>Smarter shopping decisions, greater savings</h1>
+      <p>We are comparing the prices of plant-based drinks at Barbora and Rimi.</p>
+
+      <button className="btn big" onClick={onStart}>
+        Start
+      </button>
+    </section>
   )
 }
 
